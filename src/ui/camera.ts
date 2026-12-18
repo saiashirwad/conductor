@@ -1,9 +1,9 @@
+import type { Instrument } from "../audio/instrument.ts";
+import { conductor, type Point } from "../gestures/tracking.ts";
 import { buttonById, byId, canvasById, videoById } from "./dom.ts";
-import { conductor, type Point } from "./gesture.ts";
-import { hud } from "./hud.ts";
-import type { Instrument } from "./instrument.ts";
-import { light } from "./light.ts";
+import { handOverlay } from "./hand-overlay.ts";
 import { mappingPanel } from "./mapping-panel.ts";
+import { ribbons } from "./ribbons.ts";
 
 type WorkerMessage = { type: "ready" } | { type: "error" } | { type: "hand"; hand: Point[] };
 
@@ -13,10 +13,10 @@ export function mountConductor(model: Instrument, unlock: () => void) {
   const video = videoById("camera-feed");
   const overlay = canvasById("skeleton");
   const field = canvasById("light");
-  const paint = hud(overlay, video);
+  const paint = handOverlay(overlay, video);
   const mappings = mappingPanel();
   const gesture = conductor(mappings.routes);
-  const draw = light(model.root, field);
+  const draw = ribbons(model.root, field);
   function action(label: string, active = false) {
     camera.title = label;
     camera.setAttribute("aria-label", label);
@@ -87,7 +87,9 @@ export function mountConductor(model: Instrument, unlock: () => void) {
       if (session !== generation) return;
       byId("monitor").hidden = false;
       action("Stop camera", true);
-      worker = new Worker(new URL("./hand.worker.ts", import.meta.url), { type: "module" });
+      worker = new Worker(new URL("../gestures/hand.worker.ts", import.meta.url), {
+        type: "module",
+      });
       worker.addEventListener("error", () => {
         if (session === generation) stop("Tracker unavailable. Retry camera.");
       });

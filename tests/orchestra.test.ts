@@ -1,20 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { drive, orchestraModes } from "../src/orchestra.ts";
-import { radiationGains } from "../src/radiation.ts";
-import { newMix, plays, gains, register, sections } from "../src/stage.ts";
+import { drive, orchestraModes } from "../src/audio/orchestra.ts";
+import { radiationGains } from "../src/audio/radiation.ts";
+import { plays, register, sections } from "../src/audio/sections.ts";
 
-void test("each desk and family is independent, including multi-solo and mute", () => {
-  const m = newMix();
-  const before = gains(m);
-  m.groups[2] = 0;
-  assert.deepEqual(gains(m).slice(0, 8), before.slice(0, 8));
-  assert.deepEqual(gains(m).slice(8), [0, 0, 0, 0]);
-  m.parts[1].solo = m.parts[3].solo = true;
-  assert.deepEqual(gains(m).filter(Boolean), [before[1], before[3]]);
-  m.parts[1].mute = true;
-  assert.deepEqual(gains(m).filter(Boolean), [before[3]]);
+void test("the orchestration keeps the demo balance and register roles", () => {
+  assert.deepEqual(
+    sections.map((s) => s.role),
+    "Chord Inner Chord Bass Top Top Inner Bass Inner Top Chord Bass".split(" "),
+  );
+  assert.deepEqual(
+    [sections[0].gain, sections[4].gain, sections[8].gain],
+    [0.9 * 0.84, 0.63 * 0.58, 0.76 * 0.52],
+  );
 });
 void test("a part can play the full chord, melody, bass, or interior", () => {
   const notes = [220, 330, 440, 550];

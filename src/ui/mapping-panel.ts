@@ -1,7 +1,5 @@
-import { buttonById, byId, node } from "./dom.ts";
 import {
   destinations,
-  parseRoutes,
   presets,
   route,
   sourceKeys,
@@ -10,54 +8,19 @@ import {
   type Route,
   type Signals,
   type Source,
-} from "./mappings.ts";
+} from "../gestures/mappings.ts";
+import { readLibrary, type Preset } from "../gestures/presets.ts";
+import { buttonById, byId, node } from "./dom.ts";
 
 const key = "conductor.conduct.v1";
 const legacyKey = "silkwood.conduct.v1";
-type Preset = { name: string; routes: Route[] };
-type Library = { active: Preset; saved: Preset[] };
-
-function parse(value: unknown): Preset | undefined {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    !("routes" in value) ||
-    !("name" in value) ||
-    typeof value.name !== "string"
-  )
-    return undefined;
-  const routes = parseRoutes(value.routes);
-  return routes ? { name: value.name, routes } : undefined;
-}
-
-function load(): Library {
+function load() {
   try {
-    const raw = localStorage.getItem(key) ?? localStorage.getItem(legacyKey);
-    const data: unknown = JSON.parse(raw ?? "null");
-    if (
-      data &&
-      typeof data === "object" &&
-      "active" in data &&
-      "saved" in data &&
-      Array.isArray(data.saved)
-    ) {
-      const active = parse(data.active);
-      if (active) {
-        // Editing a built-in clears its name. Only refresh unedited defaults.
-        const builtin = presets.find((preset) => preset.name === active.name);
-        if (builtin) active.routes = structuredClone(builtin.routes);
-        const saved: Preset[] = [];
-        for (const item of data.saved) {
-          const preset = parse(item);
-          if (preset) saved.push(preset);
-        }
-        return { active, saved };
-      }
-    }
+    return readLibrary(localStorage.getItem(key) ?? localStorage.getItem(legacyKey));
   } catch {
-    /* In private browsing the editor also works in memory. */
+    // Storage access can be blocked in private browsing.
+    return readLibrary(null);
   }
-  return { active: structuredClone(presets[0]), saved: [] };
 }
 
 export function mappingPanel() {
@@ -308,9 +271,6 @@ export function mappingPanel() {
   return {
     // Mutated in place by choose() and route edits so conductor keeps this reference.
     routes: active.routes,
-    close() {
-      if (!panel.hidden) show(false);
-    },
     update(signals?: Signals) {
       if (panel.hidden) return;
       for (const [s, meter] of meters) meter.value = signals?.[s] ?? 0;

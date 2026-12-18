@@ -1,6 +1,3 @@
-const deviceKey = "conductor.midi.input";
-const legacyDeviceKey = "silkwood.midi.input";
-
 export function connectMidi(
   unlock: () => void,
   receive: (data: Uint8Array) => void,
@@ -9,13 +6,6 @@ export function connectMidi(
   let access: MIDIAccess | undefined;
   let input: MIDIInput | undefined;
   let connecting = false;
-  let preferred: string | null = null;
-  try {
-    preferred =
-      window.localStorage.getItem(deviceKey) ?? window.localStorage.getItem(legacyDeviceKey);
-  } catch {
-    // Storage may be blocked even when MIDI access is allowed.
-  }
   function message(event: MIDIMessageEvent) {
     if (event.data) receive(event.data);
   }
@@ -30,10 +20,7 @@ export function connectMidi(
     const devices = Array.from(access?.inputs.values() ?? []).filter(
       (port) => port.state === "connected",
     );
-    const selected =
-      devices.find((port) => port.id === preferred) ??
-      devices.find((port) => port.id === input?.id) ??
-      devices[0];
+    const selected = devices.find((port) => port.id === input?.id) ?? devices[0];
     use(selected);
   }
   async function connect() {

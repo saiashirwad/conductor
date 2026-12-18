@@ -1,11 +1,11 @@
+import type { Point } from "../gestures/tracking.ts";
 import { fitCanvas } from "./dom.ts";
-import type { Point } from "./gesture.ts";
 export function project(p: Point, w: number, h: number, vw: number, vh: number) {
   const scale = Math.max(w / vw, h / vh);
   return { x: w / 2 + (0.5 - p.x) * vw * scale, y: h / 2 + (p.y - 0.5) * vh * scale };
 }
 
-export function hud(canvas: HTMLCanvasElement, video: HTMLVideoElement) {
+export function handOverlay(canvas: HTMLCanvasElement, video: HTMLVideoElement) {
   const c = canvas.getContext("2d")!;
   const colors = ["#40e3d1", "#459aff", "#a870ff", "#ff619f", "#ffb563"];
   return (hand: Point[]) => {

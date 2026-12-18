@@ -1,9 +1,9 @@
-import "./style.css";
-import { mountConductor } from "./conduct.ts";
-import { byId } from "./dom.ts";
-import { createInstrument } from "./instrument.ts";
-import { mountKeyboard } from "./keyboard.ts";
-import { playback } from "./playback.ts";
+import "./ui/style.css";
+import { createInstrument } from "./audio/instrument.ts";
+import { mountKeyboard } from "./audio/keyboard.ts";
+import { playback } from "./audio/playback.ts";
+import { mountConductor } from "./ui/camera.ts";
+import { byId } from "./ui/dom.ts";
 
 const hint = byId("hint");
 function message(text: string) {

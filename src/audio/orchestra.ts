@@ -1,11 +1,11 @@
 import tgpu, { d, std } from "typegpu";
 
+import type { Expression } from "../gestures/mappings.ts";
 import { peak, releaseRate } from "./dsp.ts";
 import type { Root } from "./gpu.ts";
-import type { Expression } from "./mappings.ts";
 import { radiationGains } from "./radiation.ts";
-import { familyOf, gains, plays, type Mix, register, sections } from "./stage.ts";
-import { frames, meterOffset, rate, stereo } from "./stereo.ts";
+import { familyOf, plays, register, sections } from "./sections.ts";
+import { frames, rate, stereo } from "./stereo.ts";
 import { voiceCount } from "./voices.ts";
 
 const players = 4;
@@ -65,10 +65,8 @@ export function drive(section: number, phase: number, pressure: number, back: nu
   return (2.05 * aperture * (0.52 + 0.61 * aperture) - 0.53) * std.sqrt(drop);
 }
 
-export function createOrchestra(root: Root, levels = new Float32Array(sections.length)) {
-  const { samples, pickup, render, readback } = stereo(root, orchestraModes, {
-    meters: sections.length,
-  });
+export function createOrchestra(root: Root) {
+  const { samples, pickup, render } = stereo(root, orchestraModes);
   const deskSeeds = root.createReadonly(d.arrayOf(d.f32, desks));
   const notes = root.createReadonly(d.arrayOf(d.vec4f, desks));
   const geometry = root.createUniform(
@@ -177,22 +175,6 @@ export function createOrchestra(root: Root, levels = new Float32Array(sections.l
   });
   // One complex pole per damped mode. Its two state coordinates are the
   // quadratures of the vibration. Apply the external force every sample.
-  // Meter slots follow the stereo PCM block in the shared readback buffer.
-  const stride = voiceCount * players * partials;
-  const meter = root.createComputePipeline({
-    compute: tgpu.computeFn({
-      in: { id: d.builtin.globalInvocationId },
-      workgroupSize: [sections.length],
-    })(({ id }) => {
-      "use gpu";
-      let power = d.f32(0);
-      for (let j = d.u32(0); j < stride; j++) {
-        const m = modes.$[id.x * stride + j];
-        power += (m.x * m.x + m.y * m.y) * m.z * m.z;
-      }
-      readback.$[meterOffset + id.x] = std.sqrt(power);
-    }),
-  });
   const resonate = root.createComputePipeline({
     compute: tgpu.computeFn({ in: { id: d.builtin.globalInvocationId }, workgroupSize: [64] })(
       ({ id }) => {
@@ -296,7 +278,6 @@ export function createOrchestra(root: Root, levels = new Float32Array(sections.l
     keys: d.v4f[],
     settings: {
       expression: Expression;
-      mix: Mix;
       hall: number;
       pressure: number;
       damping: number;
@@ -308,7 +289,7 @@ export function createOrchestra(root: Root, levels = new Float32Array(sections.l
       e.winds,
       e.brass * Math.sqrt(1 + e.balance),
     ];
-    const weights = gains(settings.mix).map((gain, i) => gain * familyLevels[familyOf(i)]);
+    const weights = sections.map(({ gain }, i) => gain * familyLevels[familyOf(i)]);
     technique.write(d.vec4f(e.vibrato, e.bow, e.articulation, 0));
     const held = keys.filter((k) => k.y === 1).map((k) => k.x);
     const lowest = Math.min(...held);
@@ -323,7 +304,7 @@ export function createOrchestra(root: Root, levels = new Float32Array(sections.l
           p.x = 0;
           continue;
         }
-        const part = plays(settings.mix.parts[s].role, key.x, lowest, highest, held.length) ? 1 : 0;
+        const part = plays(sections[s].role, key.x, lowest, highest, held.length) ? 1 : 0;
         p.x = 440 * 2 ** ((register(midi, s) - 69) / 12);
         p.y = key.y === 1 ? weight * part * 0.71 : -1;
         p.z = key.z;
@@ -339,7 +320,7 @@ export function createOrchestra(root: Root, levels = new Float32Array(sections.l
     );
     excite.dispatchWorkgroups(paths / 64);
     resonate.dispatchWorkgroups(orchestraModes / 64);
-    meter.dispatchWorkgroups(1);
-    return render(e.hall ?? settings.hall, 1 - e.mute, levels);
+
+    return render(e.hall ?? settings.hall, 1 - e.mute);
   };
 }

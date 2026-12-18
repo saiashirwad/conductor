@@ -6,7 +6,7 @@ export function mountKeyboard(
   start: StartNote,
   modulation: (amount: number) => void,
 ) {
-  const keys = performanceKeys(start, () => {});
+  const keys = performanceKeys(start);
   window.addEventListener("keydown", (e) => {
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === "Escape") {

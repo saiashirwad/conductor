@@ -1,10 +1,10 @@
 import tgpu, { common, d, std } from "typegpu";
 
-import type { Point } from "./gesture.ts";
+import type { Point } from "../gestures/tracking.ts";
 
 // Five luminous strings bend toward the mirrored fingertips. Each finger
 // adds a traveling pulse at its own frequency on the shared WebGPU device.
-export function light(root: Awaited<ReturnType<typeof tgpu.init>>, canvas: HTMLCanvasElement) {
+export function ribbons(root: Awaited<ReturnType<typeof tgpu.init>>, canvas: HTMLCanvasElement) {
   const context = root.configureContext({ canvas, alphaMode: "opaque" });
   const scene = root.createUniform(d.vec4f);
   const tips = root.createUniform(d.arrayOf(d.vec4f, 5));

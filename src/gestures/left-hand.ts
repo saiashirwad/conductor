@@ -1,4 +1,4 @@
-import type { Point } from "./gesture.ts";
+import type { Point } from "./tracking.ts";
 
 type Detection = {
   landmarks: Point[][];

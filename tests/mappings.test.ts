@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { conductor } from "../src/gesture.ts";
 import {
   mapper,
   neutral,
@@ -10,7 +9,8 @@ import {
   route,
   sourceKeys,
   type Signals,
-} from "../src/mappings.ts";
+} from "../src/gestures/mappings.ts";
+import { conductor } from "../src/gestures/tracking.ts";
 
 const signals: Signals = {
   height: 0.75,

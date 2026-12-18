@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { conductor, extension } from "../src/gesture.ts";
-import { neutral, presets } from "../src/mappings.ts";
+import { neutral, presets } from "../src/gestures/mappings.ts";
+import { conductor, extension } from "../src/gestures/tracking.ts";
 
 function hand(y: number, open = true) {
   const points = [{ x: 0.5, y: y + 0.25 }];

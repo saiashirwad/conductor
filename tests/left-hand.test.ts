@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { conductor } from "../src/gesture.ts";
-import { leftHandTracker } from "../src/left-hand.ts";
-import { neutral } from "../src/mappings.ts";
+import { leftHandTracker } from "../src/gestures/left-hand.ts";
+import { neutral } from "../src/gestures/mappings.ts";
+import { conductor } from "../src/gestures/tracking.ts";
 
 function detection(...hands: [string, number, number?][]) {
   return {

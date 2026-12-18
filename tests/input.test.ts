@@ -1,20 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { computerKey, performanceKeys } from "../src/input.ts";
+import { computerKey, performanceKeys } from "../src/audio/input.ts";
 
 function setup() {
   const starts: number[][] = [];
   const ends: number[] = [];
-  const keys = performanceKeys(
-    (note, velocity) => {
-      starts.push([note, velocity]);
-      return () => {
-        ends.push(note);
-      };
-    },
-    () => {},
-  );
+  const keys = performanceKeys((note, velocity) => {
+    starts.push([note, velocity]);
+    return () => {
+      ends.push(note);
+    };
+  });
   return { keys, starts, ends, send: (...data: number[]) => keys.midi(Uint8Array.from(data)) };
 }
 
@@ -38,22 +35,19 @@ void test("MIDI and computer notes release independently at the same pitch", () 
   send(0x90, 60, 0);
   send(0x80, 64, 50);
   assert.deepEqual(ends, [60, 64]);
-  assert.deepEqual([...keys.sounding()], [60]);
+
   keys.lift("computer:12");
-  assert.equal(keys.sounding().size, 0);
+  assert.deepEqual(ends, [60, 64, 60]);
 });
-void test("sustain is channel-specific and respects the panel hold switch", () => {
-  const { keys, ends, send } = setup();
+void test("sustain is channel-specific", () => {
+  const { ends, send } = setup();
   send(0xb2, 64, 127);
   send(0x92, 42, 100);
   send(0x91, 88, 90);
   send(0x82, 42, 0);
   send(0x81, 88, 0);
   assert.deepEqual(ends, [88]);
-  keys.toggleHold();
   send(0xb2, 64, 0);
-  assert.deepEqual(ends, [88]);
-  keys.toggleHold();
   assert.deepEqual(ends, [88, 42]);
 });
 void test("retrigger, panic and unplug release MIDI voices without stopping the computer", () => {
@@ -66,5 +60,6 @@ void test("retrigger, panic and unplug release MIDI voices without stopping the 
   assert.deepEqual(ends, [60, 60]);
   keys.clear("midi:");
   assert.deepEqual(ends, [60, 60, 33]);
-  assert.deepEqual([...keys.sounding()], [49]);
+  keys.lift("computer:1");
+  assert.deepEqual(ends, [60, 60, 33, 49]);
 });

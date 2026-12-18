@@ -4,15 +4,15 @@ import type { Root } from "./gpu.ts";
 
 export const rate = 48000;
 export const frames = 512;
-export const meterOffset = 2 * frames;
+
 const chunk = 64;
 
-export function stereo(root: Root, modeCount: number, { meters = 0 }: { meters?: number } = {}) {
+export function stereo(root: Root, modeCount: number) {
   const groups = modeCount / chunk;
   const pickup = root.createMutable(d.arrayOf(d.vec2f, modeCount));
   const samples = root.createMutable(d.arrayOf(d.f32, modeCount * frames));
   const sums = root.createMutable(d.arrayOf(d.vec2f, groups * frames));
-  const readback = root.createMutable(d.arrayOf(d.f32, meterOffset + meters));
+  const readback = root.createMutable(d.arrayOf(d.f32, frames * 2));
   const collect = root.createComputePipeline({
     compute: tgpu.computeFn({ in: { id: d.builtin.globalInvocationId }, workgroupSize: [64] })(
       ({ id }) => {
@@ -96,13 +96,11 @@ export function stereo(root: Root, modeCount: number, { meters = 0 }: { meters?:
     reflect.dispatchWorkgroups(frames / 64);
     cursor = (cursor + frames) % size;
   }
-  async function render(hall?: number, level = 1, levels?: Float32Array) {
+  async function render(hall: number, level: number) {
     collect.dispatchWorkgroups(groups / 64, frames);
     mix.dispatchWorkgroups(frames / 64);
-    if (hall !== undefined) processReverb?.(hall, level);
-    const block = Float32Array.from(await readback.read());
-    if (levels) levels.set(block.subarray(meterOffset));
-    return block.subarray(0, meterOffset);
+    processReverb(hall, level);
+    return Float32Array.from(await readback.read());
   }
-  return { render, samples, pickup, readback };
+  return { render, samples, pickup };
 }
