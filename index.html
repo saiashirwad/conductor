@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101112" />
+    <title>Conductor</title>
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <main>
+      <section id="conduct">
+        <canvas id="light" aria-hidden="true"></canvas>
+        <button id="camera" aria-pressed="false" aria-label="Enable camera" title="Enable camera">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="5.5" width="14" height="13" rx="3" />
+            <path d="M16 10 22 6.5v11L16 14Z" />
+          </svg>
+        </button>
+        <button
+          id="mapping-toggle"
+          title="Gesture mappings"
+          aria-label="Gesture mappings"
+          aria-expanded="false"
+          aria-controls="mappings"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 7h4m4 0h10M3 17h10m4 0h4" />
+            <circle cx="9" cy="7" r="2.3" />
+            <circle cx="15" cy="17" r="2.3" />
+          </svg>
+        </button>
+        <aside id="mappings" hidden aria-label="Gesture mappings">
+          <div class="mapping-heading">
+            <h2>Gesture mappings</h2>
+            <button id="mapping-close" aria-label="Close gesture mappings">×</button>
+          </div>
+        </aside>
+        <span id="tracking" role="status"></span>
+        <div id="monitor" hidden>
+          <video id="camera-feed" playsinline muted></video
+          ><canvas id="skeleton" aria-hidden="true"></canvas>
+        </div>
+      </section>
+      <div id="hint" role="status" hidden></div>
+    </main>
+  </body>
+</html>
