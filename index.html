@@ -12,9 +12,31 @@
       <video id="camera-feed" playsinline muted hidden></video>
       <canvas id="light" aria-hidden="true"></canvas>
       <canvas id="skeleton" aria-hidden="true"></canvas>
+      <div id="devices" role="group" aria-label="Devices" hidden>
+        <button
+          id="midi"
+          aria-label="MIDI controller"
+          aria-pressed="false"
+          title="Connect MIDI controller (backtick)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="5" width="20" height="14" rx="2.5" />
+            <path d="M7 13v6m5-6v6m5-6v6" />
+            <path stroke-width="2.8" d="M7 6v6m5-6v6m5-6v6" />
+          </svg>
+        </button>
+        <button id="camera" aria-label="Camera" aria-pressed="false" title="Start camera (Space)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="5.5" width="13.5" height="13" rx="3" />
+            <path d="m15.5 10 6.5-4v12l-6.5-4" />
+          </svg>
+        </button>
+      </div>
       <div id="messages" role="status">
         <div id="hint">Tuning the orchestra…</div>
+        <div id="position"></div>
         <div id="tracking"></div>
+        <div id="midi-status"></div>
       </div>
     </main>
   </body>

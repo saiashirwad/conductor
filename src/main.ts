@@ -41,6 +41,14 @@ async function init() {
       model.settings.pressure = amount;
     },
   );
-  hint.textContent = "Hold Z + C + B to play a chord · Space for camera · Esc to stop";
+  const devices = byId("devices");
+  devices.hidden = false;
+  // Keep Space available for the camera after a pointer click.
+  devices.addEventListener("click", (event) => {
+    if (event.detail && document.activeElement instanceof HTMLButtonElement)
+      document.activeElement.blur();
+  });
+  hint.textContent =
+    "Hold Z + C + B to play a chord · Space for camera · Arrows to map · Esc to stop";
 }
 void init().catch(fail);

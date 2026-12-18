@@ -1,8 +1,19 @@
+import { byId } from "../ui/dom.ts";
 export function connectMidi(
   unlock: () => void,
   receive: (data: Uint8Array) => void,
   release: () => void,
 ) {
+  const button = byId("midi");
+  const status = byId("midi-status");
+  let timer: number | undefined;
+  function notify(text: string) {
+    window.clearTimeout(timer);
+    status.textContent = text;
+    timer = window.setTimeout(() => {
+      status.textContent = "";
+    }, 3200);
+  }
   let access: MIDIAccess | undefined;
   let input: MIDIInput | undefined;
   let connecting = false;
@@ -22,9 +33,23 @@ export function connectMidi(
     );
     const selected = devices.find((port) => port.id === input?.id) ?? devices[0];
     use(selected);
+    button.setAttribute("aria-pressed", String(!!selected));
+    button.title = selected
+      ? "Disconnect " + (selected.name || "MIDI controller")
+      : "Stop waiting for a MIDI controller";
+    notify(
+      selected
+        ? "Connected to " + (selected.name || "MIDI controller")
+        : "Waiting for a MIDI controller…",
+    );
   }
   async function connect() {
-    if (access || connecting || !navigator.requestMIDIAccess) return;
+    if (access || connecting) return;
+    if (!navigator.requestMIDIAccess) {
+      notify("MIDI is unavailable in this browser.");
+      return;
+    }
+    button.setAttribute("aria-busy", "true");
     connecting = true;
     try {
       const next = await navigator.requestMIDIAccess();
@@ -32,11 +57,25 @@ export function connectMidi(
       access.addEventListener("statechange", refresh);
       refresh();
     } catch {
-      // Browsers may require a user gesture before granting MIDI access.
+      notify("Allow MIDI access and try again.");
     } finally {
+      button.removeAttribute("aria-busy");
       connecting = false;
     }
   }
+  button.addEventListener("click", () => {
+    if (!access) {
+      unlock();
+      void connect();
+      return;
+    }
+    access.removeEventListener("statechange", refresh);
+    access = undefined;
+    use(undefined);
+    button.setAttribute("aria-pressed", "false");
+    button.title = "Connect MIDI controller (backtick)";
+    notify("MIDI off");
+  });
   // Keep keyboard-only sessions free of MIDI permission prompts.
   window.addEventListener("keydown", (e) => {
     if (e.code === "Backquote" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {

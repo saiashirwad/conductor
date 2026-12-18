@@ -1,5 +1,6 @@
 import tgpu, { d, std } from "typegpu";
 
+import type { Expression } from "../gestures/tracking.ts";
 import { peak, releaseRate } from "./dsp.ts";
 import type { Root } from "./gpu.ts";
 import { radiationGains } from "./radiation.ts";
@@ -85,6 +86,7 @@ export function createOrchestra(root: Root) {
     sections.map((s) => s.pan),
   );
 
+  const expression = root.createUniform(d.vec2f);
   const control = root.createUniform(d.vec4f);
   const waves = root.createMutable(d.arrayOf(d.f32, paths * ring));
   const pathState = root.createMutable(d.arrayOf(d.vec4f, paths));
@@ -119,7 +121,7 @@ export function createOrchestra(root: Root) {
         const scoop = std.exp(-age * 32) * (0.0025 + 0.002 * std.sin(seed));
         const offset =
           std.select(spread * std.sin(seed * 1.7), 0, principal) +
-          vibrato * std.select(0.0011, 0.0035, bow) +
+          vibrato * expression.$.x * std.select(0.0011, 0.0035, bow) +
           0.00063 * drift -
           scoop;
         const hz = note.x * (1 + offset);
@@ -195,11 +197,13 @@ export function createOrchestra(root: Root) {
         const angle = (tau * f * std.sqrt(1 + stiffness * (h * h - 1))) / rate;
         // Once the player stops, let the resonator ring freely. Higher
         // modes lose energy faster than the fundamental.
-        const friction = std.select(
-          29 + 0.013 * f + 0.0000004 * f * f,
-          releaseRate(control.$.y) + 0.002 * f,
-          note.y < 0,
-        );
+        const friction =
+          32 * expression.$.y +
+          std.select(
+            29 + 0.013 * f + 0.0000004 * f * f,
+            releaseRate(control.$.y) + 0.002 * f,
+            note.y < 0,
+          );
         const radius = std.exp(-friction / rate);
         const c = std.cos(angle) * radius;
         const sn = std.sin(angle) * radius;
@@ -267,7 +271,7 @@ export function createOrchestra(root: Root) {
   return (
     keys: d.v4f[],
     settings: {
-      expression: { gain: number; tone: number };
+      expression: Expression;
       hall: number;
       pressure: number;
       damping: number;
@@ -295,12 +299,13 @@ export function createOrchestra(root: Root) {
     }
     deskSeeds.write(seeds);
     notes.write(inputs);
-    const { gain, tone } = settings.expression;
+    const { gain, tone, vibrato, room, damp } = settings.expression;
+    expression.write(d.vec2f(vibrato, damp));
     const pressure = Math.max(0, Math.min(1, settings.pressure + tone * 0.55));
     control.write(d.vec4f(pressure, settings.damping, gain, tone));
     excite.dispatchWorkgroups(paths / 64);
     resonate.dispatchWorkgroups(orchestraModes / 64);
 
-    return render(settings.hall, 1);
+    return render(settings.hall + room, 1 - 0.82 * damp);
   };
 }

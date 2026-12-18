@@ -61,3 +61,51 @@ main:has(video:not([hidden]))::before {
 #tracking {
   color: #e5eefa;
 }
+#devices:not([hidden]) {
+  position: absolute;
+  z-index: 5;
+  top: clamp(12px, 2vw, 28px);
+  right: clamp(12px, 2vw, 28px);
+  display: flex;
+  gap: 2px;
+  pointer-events: auto;
+}
+#devices button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #e3e9f4ce;
+  background: transparent;
+  cursor: pointer;
+}
+#devices svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 3px #0009);
+}
+#devices button:hover,
+#devices button:focus-visible {
+  background: #899ab827;
+  color: white;
+}
+#devices button:focus-visible {
+  outline: 2px solid #aff0dc;
+  outline-offset: 1px;
+}
+#devices button[aria-pressed="true"] {
+  color: #96f3db;
+  background: #143f4178;
+}
+#devices button[aria-busy="true"] {
+  opacity: 0.55;
+  cursor: wait;
+}

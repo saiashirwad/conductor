@@ -20,7 +20,7 @@ void test("computer keyboard plays stereo audio and hand openness shapes the hel
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, "requestMIDIAccess", { value: undefined });
+    Object.defineProperty(navigator, "requestMIDIAccess", { configurable: true, value: undefined });
     window.energy = [];
     // Inspect scheduled PCM before Chromium mutes headless playback.
     const start = Reflect.get(AudioBufferSourceNode.prototype, "start");
@@ -52,10 +52,14 @@ void test("computer keyboard plays stereo audio and hand openness shapes the hel
   });
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => document.querySelector("#hint").textContent.includes("Hold"));
-  assert.equal(await page.locator("button,input,select,a").count(), 0);
+  assert.equal(await page.getByRole("button").count(), 2);
+  const camera = page.getByRole("button", { name: "Camera" });
+  const midi = page.getByRole("button", { name: "MIDI controller" });
+  await midi.click();
+  assert.match(await page.locator("#midi-status").innerText(), /unavailable/);
   for (const key of ["z", "c", "b"]) await page.keyboard.down(key);
   await page.waitForFunction(() => window.stereo);
-  await page.keyboard.press("Space");
+  await camera.click();
   await page.waitForFunction(() => window.inferred);
   const track = await page
     .locator("video")
@@ -76,8 +80,39 @@ void test("computer keyboard plays stereo audio and hand openness shapes the hel
     quiet > 0 && quiet < open * 0.5 && reopened > quiet * 2,
     JSON.stringify({ open, quiet, reopened }),
   );
+  assert.equal(await camera.getAttribute("aria-pressed"), "true");
+  await page.keyboard.press("Space");
+  assert.equal(await camera.getAttribute("aria-pressed"), "false");
   await page.keyboard.press("Escape");
   assert.equal(await track.evaluate((streamTrack) => streamTrack.readyState), "ended");
   assert.equal(await page.locator("video").isHidden(), true);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowUp");
+  const position = page.locator("#position");
+  assert.match(await position.innerText(), /↔ Vibrato.*↕ Brightness/);
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector("#hint").textContent.includes("Hold"));
+  await page.keyboard.press("/");
+  assert.match(await position.innerText(), /↔ Vibrato.*↕ Brightness/);
+  await page.keyboard.press("0");
+  assert.match(await position.innerText(), /Openness only/);
+  await page.keyboard.press("1");
+  assert.match(await position.innerText(), /↔ Brightness.*↕ Dynamics/);
+  await page.evaluate(() => {
+    const port = Object.assign(new EventTarget(), {
+      id: "keyboard",
+      name: "Studio Keys",
+      state: "connected",
+    });
+    Object.defineProperty(navigator, "requestMIDIAccess", {
+      configurable: true,
+      value: async () => Object.assign(new EventTarget(), { inputs: new Map([[port.id, port]]) }),
+    });
+  });
+  await midi.click();
+  await page.waitForSelector('#midi[aria-pressed="true"]');
+  assert.match(await page.locator("#midi-status").innerText(), /Studio Keys/);
+  await midi.click();
+  assert.equal(await midi.getAttribute("aria-pressed"), "false");
   assert.deepEqual(errors, []);
 });

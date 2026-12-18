@@ -7,10 +7,26 @@ Play chords on your computer keyboard and shape them with your left hand. Five r
 ## Play
 
 1. Hold **Z + C + B** for a C major chord. The two rows **Z–M** and **Q–I** play two octaves. Use the intervening letter and number keys for sharps and flats.
-2. Press **Space** and allow camera access. Raise your left hand and slowly close it while holding the chord. The sound softens and darkens. Open your hand to bring it back up.
+2. Click the camera icon or press **Space** and allow camera access. Raise your left hand and slowly close it while holding the chord. The sound softens and darkens. Open your hand to bring it back up.
 3. Press **Space** again to turn off the camera without interrupting the music. **Esc** releases notes and stops the camera.
 
-The keyboard works without a camera or MIDI device. To connect a MIDI keyboard, press the backtick key once. The ribbons follow your fingers, but only hand openness changes the sound. The camera cannot trigger notes.
+The keyboard works without a camera or MIDI device. To connect a MIDI keyboard, click the keyboard icon in the top right or press the backtick key. Click the icon again to disconnect. The camera shapes the sound of notes you play. It never triggers notes.
+
+## Expression
+
+Try holding a chord and keeping your open palm near the center of the screen. Raise it for more volume, lower it for less. Move left for a darker sound and right for a brighter one. The axes follow the mirrored image, with a small neutral zone around the center.
+
+Open your fingers slowly for a swell or snap them open for an accent. A slow close fades the sound. A sharp close briefly damps it, even if the keys stay down. Repeated small finger curls deepen the vibrato.
+
+| Key   | Action                                                                 |
+| ----- | ---------------------------------------------------------------------- |
+| ← / → | Cycle the horizontal mapping                                           |
+| ↓ / ↑ | Cycle the vertical mapping                                             |
+| /     | Show current mappings briefly                                          |
+| 0     | Switch between expressive mode and the original openness-only response |
+| 1     | Restore the default axes and expressive mode                           |
+
+Each axis can control dynamics, brightness, vibrato or reverb, or be off. Your choices stay in this browser. The position and openness signals use a [One Euro filter](https://gery.casiez.net/1euro/) to steady slow gestures while keeping quick movements responsive.
 
 ## Run locally
 

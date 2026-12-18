@@ -1,18 +1,21 @@
 import type { Instrument } from "../audio/instrument.ts";
 import { conductor, type Point } from "../gestures/tracking.ts";
 import { byId, canvasById, videoById } from "./dom.ts";
-import { handOverlay } from "./hand-overlay.ts";
+import { handOverlay, project } from "./hand-overlay.ts";
 import { ribbons } from "./ribbons.ts";
+import { positionShortcuts } from "./shortcuts.ts";
 
 type WorkerMessage = { type: "ready" } | { type: "error" } | { type: "hand"; hand: Point[] };
 
 export function mountConductor(model: Instrument, unlock: () => void) {
+  const camera = byId("camera");
+  camera.addEventListener("click", () => void start());
   const status = byId("tracking");
   const video = videoById("camera-feed");
   const overlay = canvasById("skeleton");
   const field = canvasById("light");
   const paint = handOverlay(overlay, video);
-  const gesture = conductor();
+  const gesture = conductor(positionShortcuts());
   const draw = ribbons(model.root, field);
   let stream: MediaStream | undefined;
   let worker: Worker | undefined;
@@ -23,6 +26,8 @@ export function mountConductor(model: Instrument, unlock: () => void) {
     generation = 0;
 
   function stop(message = "") {
+    camera.setAttribute("aria-pressed", "false");
+    camera.title = "Start camera (Space)";
     generation++;
     enabled = ready = busy = false;
     lastFrame = -1;
@@ -47,6 +52,7 @@ export function mountConductor(model: Instrument, unlock: () => void) {
     }
     const session = ++generation;
     enabled = true;
+    camera.title = "Cancel camera request (Space)";
     unlock();
     status.textContent = "Waiting for camera access…";
     try {
@@ -67,6 +73,8 @@ export function mountConductor(model: Instrument, unlock: () => void) {
       await video.play();
       if (session !== generation) return;
       video.hidden = false;
+      camera.setAttribute("aria-pressed", "true");
+      camera.title = "Stop camera (Space)";
       status.textContent = "";
       worker = new Worker(new URL("../gestures/hand.worker.ts", import.meta.url), {
         type: "module",
@@ -87,7 +95,14 @@ export function mountConductor(model: Instrument, unlock: () => void) {
         }
         ready = true;
 
-        gesture.detect(data.hand, performance.now());
+        const palm = data.hand[9];
+        if (palm && video.videoWidth && video.videoHeight) {
+          const w = field.clientWidth,
+            h = field.clientHeight;
+          if (!w || !h) return;
+          const { x, y } = project(palm, w, h, video.videoWidth, video.videoHeight);
+          gesture.detect(data.hand, performance.now(), { x: x / w, y: y / h });
+        }
       });
     } catch (error) {
       if (session === generation)
@@ -130,7 +145,13 @@ export function mountConductor(model: Instrument, unlock: () => void) {
   });
   window.addEventListener("pagehide", () => stop());
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Space" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (
+      e.code === "Space" &&
+      !(e.target instanceof HTMLButtonElement) &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      !e.metaKey
+    ) {
       e.preventDefault();
       if (!e.repeat) void start();
     }
