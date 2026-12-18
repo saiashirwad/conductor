@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { leftHandTracker } from "../src/gestures/left-hand.ts";
-import { neutral } from "../src/gestures/mappings.ts";
 import { conductor } from "../src/gestures/tracking.ts";
 
 function detection(...hands: [string, number, number?][]) {
@@ -42,8 +41,10 @@ void test("when the left hand leaves, keyboard movement lets expression return t
   const select = leftHandTracker(),
     gesture = conductor();
   const left = detection(["Left", 0.45]);
-  for (const now of [0, 33, 66]) gesture.frame(select(left, now), now);
+  for (const now of [0, 33, 66]) gesture.detect(select(left, now), now);
   const right = detection(["Right", 0.5]);
-  assert.equal(gesture.frame(select(right, 100), 100).tracking, true);
-  assert.deepEqual(gesture.frame(select(right, 300), 300).controls, neutral);
+  gesture.detect(select(right, 100), 100);
+  assert.equal(gesture.frame(100).hand.length, 21);
+  assert.equal(gesture.frame(300).hand.length, 0);
+  assert.ok(Math.abs(gesture.frame(1400).controls.gain - 1) < 0.001);
 });

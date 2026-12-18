@@ -4,7 +4,7 @@ import test from "node:test";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 
-void test("MIDI produces stereo audio and the camera worker processes frames", async (t) => {
+void test("computer keyboard plays stereo audio and hand openness shapes the held chord", async (t) => {
   const server = await preview({ preview: { host: "127.0.0.1", port: 0, open: false } });
   t.after(() => server.close());
   const browser = await chromium.launch({
@@ -20,14 +20,8 @@ void test("MIDI produces stereo audio and the camera worker processes frames", a
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
-    const port = Object.assign(new EventTarget(), { id: "keys", state: "connected" });
-    Object.defineProperty(navigator, "requestMIDIAccess", {
-      value: async () => Object.assign(new EventTarget(), { inputs: new Map([[port.id, port]]) }),
-    });
-    window.note = (status) =>
-      port.dispatchEvent(
-        Object.assign(new Event("midimessage"), { data: Uint8Array.of(status, 60, 100) }),
-      );
+    Object.defineProperty(navigator, "requestMIDIAccess", { value: undefined });
+    window.energy = [];
     // Inspect scheduled PCM before Chromium mutes headless playback.
     const start = Reflect.get(AudioBufferSourceNode.prototype, "start");
     AudioBufferSourceNode.prototype.start = function (...args) {
@@ -37,10 +31,11 @@ void test("MIDI produces stereo audio and the camera worker processes frames", a
         [0, 1].every((i) => b.getChannelData(i).some((x) => Math.abs(x) > 0.001))
       )
         window.stereo = true;
+      window.energy.push(b.getChannelData(0).reduce((acc, x) => acc + x * x, 0));
       return start.apply(this, args);
     };
     // Chromium's test camera has no hand. Wait for real MediaPipe inference
-    // before supplying a known pose to exercise the gesture panel.
+    // before supplying a known pose to exercise expression.
     window.Worker = class extends Worker {
       constructor(...args) {
         super(...args);
@@ -49,44 +44,40 @@ void test("MIDI produces stereo audio and the camera worker processes frames", a
           window.inferred = true;
           data.hand = Array.from({ length: 21 }, (_, i) => ({
             x: 0.35 + Math.floor((i - 1) / 4) * 0.07,
-            y: i === 0 ? 0.72 : 0.5 - ((i - 1) % 4) * 0.07,
+            y: i === 0 ? 0.72 : 0.5 - ((i - 1) % 4) * (window.closedHand ? 0 : 0.07),
           }));
         });
       }
     };
   });
   await page.goto(server.resolvedUrls.local[0]);
-  await page.waitForFunction(() => document.querySelector("#hint").textContent.length > 0);
-  assert.match(await page.locator("#hint").textContent(), /Play/);
-  await page.click("#mapping-toggle");
-  assert.equal(await page.locator("summary").count(), 9);
-  assert.equal(await page.locator(".preset-bar select").inputValue(), "Demo");
-  await page.evaluate(() => window.note(144));
+  await page.waitForFunction(() => document.querySelector("#hint").textContent.includes("Hold"));
+  assert.equal(await page.locator("button,input,select,a").count(), 0);
+  for (const key of ["z", "c", "b"]) await page.keyboard.down(key);
   await page.waitForFunction(() => window.stereo);
-  await page.evaluate(() => window.note(128));
-  await page.click("#camera");
-  await page.waitForFunction(() => window.inferred && document.querySelector("meter").value > 0);
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => window.inferred);
   const track = await page
     .locator("video")
     .evaluateHandle((video) => video.srcObject.getVideoTracks()[0]);
-  await page.keyboard.press("Escape");
-  assert.equal(await page.locator("#mappings").isHidden(), true);
+  assert.equal(await page.locator("video").isVisible(), true);
+  async function power(closed) {
+    await page.evaluate((value) => {
+      window.closedHand = value;
+      window.energy = [];
+    }, closed);
+    await page.waitForFunction(() => window.energy.length >= 115);
+    return page.evaluate(() => window.energy.slice(-30).reduce((sum, x) => sum + x, 0));
+  }
+  const open = await power(false),
+    quiet = await power(true),
+    reopened = await power(false);
+  assert.ok(
+    quiet > 0 && quiet < open * 0.5 && reopened > quiet * 2,
+    JSON.stringify({ open, quiet, reopened }),
+  );
   await page.keyboard.press("Escape");
   assert.equal(await track.evaluate((streamTrack) => streamTrack.readyState), "ended");
-  await page.click("#mapping-toggle");
-  await page.locator("summary").nth(1).click();
-  await page.getByRole("button", { name: "Invert" }).click();
-  await page.getByRole("button", { name: "Save as" }).click();
-  await page.getByPlaceholder("Preset name").fill("Leftward");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.reload();
-  await page.waitForFunction(() => document.querySelector("#hint").textContent.length > 0);
-  await page.click("#mapping-toggle");
-  assert.equal(await page.locator(".preset-bar select").inputValue(), "Leftward");
-  await page.locator("summary").nth(1).click();
-  assert.equal(
-    await page.getByRole("button", { name: "Invert" }).getAttribute("aria-pressed"),
-    "true",
-  );
+  assert.equal(await page.locator("video").isHidden(), true);
   assert.deepEqual(errors, []);
 });

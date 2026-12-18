@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { neutral, presets } from "../src/gestures/mappings.ts";
 import { conductor, extension } from "../src/gestures/tracking.ts";
 
 function hand(y: number, open = true) {
@@ -14,57 +13,29 @@ function hand(y: number, open = true) {
   return points;
 }
 
-void test("finger openness changes brightness independently of gain and vibrato", () => {
-  const points = hand(0.5);
-  const before = extension(points);
-  points[8] = points[5];
-  const after = extension(points);
-  assert.ok(before[1] > 0.9);
-  assert.equal(after[1], 0);
-  assert.deepEqual(after.slice(2), before.slice(2));
-  const raised = conductor().frame(hand(0.35), 1).controls;
-  const closed = conductor().frame(hand(0.35, false), 1).controls;
-  assert.equal(raised.gain, closed.gain);
-  assert.ok(raised.tone > closed.tone);
-  assert.equal(raised.vibrato, closed.vibrato);
-  assert.deepEqual(Object.keys(raised), Object.keys(neutral));
-});
-void test("an upbeat arms a short accent, with no repeat on a stationary palm", () => {
-  const g = conductor(presets.find((p) => p.name === "Conductor")!.routes);
-  const low = g.frame(hand(0.78), 0);
-  const high = g.frame(hand(0.24), 100);
-  assert.ok(high.controls.gain > low.controls.gain);
-  assert.equal(high.controls.accent, 0);
-  const beat = g.frame(hand(0.72), 200);
-  assert.equal(beat.controls.accent, 1);
-  const held = g.frame(hand(0.72), 350);
-  assert.ok(held.controls.accent < 0.4);
-});
-void test("brief occlusion holds expression and losing the hand restores neutral", () => {
+void test("a sustained note grows brighter and louder as the hand opens", () => {
   const g = conductor();
-  const loud = g.frame(hand(0.2), 0);
-  assert.deepEqual(g.frame([], 100).controls, loud.controls);
-  assert.deepEqual(g.frame([], 240).controls, neutral);
-  assert.equal(g.frame(hand(0.9), 500).controls.accent, 0);
-  g.reset();
-  assert.deepEqual(g.frame([], 501).controls, neutral);
+  g.detect(hand(0.5, false), 0);
+  const closed = g.frame(180).controls;
+  assert.ok(closed.gain > 0 && closed.gain < 0.3);
+  g.detect(hand(0.5), 190);
+  const mid = g.frame(230).controls;
+  const open = g.frame(380).controls;
+  assert.ok(closed.gain < mid.gain && mid.gain < open.gain && open.gain > 1);
+  assert.ok(closed.tone < mid.tone && mid.tone < open.tone);
 });
-
-void test("the demo uses the original lateral vibrato settings", () => {
-  assert.deepEqual(
-    presets[0].routes.find((r) => r.source === "position"),
-    {
-      source: "position",
-      target: "vibrato",
-      min: 24,
-      max: 100,
-      invert: false,
-      sensitivity: 232,
-      smoothing: 146,
-    },
-  );
-  assert.deepEqual(
-    presets[0].routes.map((r) => r.target),
-    ["gain", "tone", "accent", "vibrato"],
-  );
+void test("moving an open hand does not change expression", () => {
+  const a = extension(hand(0.4)),
+    b = extension(hand(0.65).map((p) => ({ ...p, x: p.x + 0.2 })));
+  assert.deepEqual(a, b);
+});
+void test("camera off restores normal keyboard dynamics", () => {
+  const g = conductor();
+  g.detect(hand(0.5, false), 0);
+  g.frame(110);
+  g.reset();
+  const state = g.frame(120);
+  assert.equal(state.hand.length, 0);
+  assert.ok(Math.abs(state.controls.gain - 1) < 1e-6);
+  assert.equal(state.controls.tone, 0);
 });

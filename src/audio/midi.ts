@@ -37,13 +37,11 @@ export function connectMidi(
       connecting = false;
     }
   }
-  function retry() {
-    if (!access) {
+  // Keep keyboard-only sessions free of MIDI permission prompts.
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Backquote" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
       unlock();
       void connect();
     }
-  }
-  window.addEventListener("pointerdown", retry);
-  window.addEventListener("keydown", retry);
-  void connect();
+  });
 }

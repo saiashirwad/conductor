@@ -1,20 +1,8 @@
-import {
-  mapper,
-  neutral,
-  presets,
-  unit,
-  type Expression,
-  type Route,
-  type Signals,
-} from "./mappings.ts";
 export type Point = { x: number; y: number; z?: number };
-export type ConductState = {
-  flex: number[];
-  signals: Signals | undefined;
-  controls: Expression;
-  tracking: boolean;
-};
-
+export const neutral = { gain: 1, tone: 0 };
+function unit(n: number) {
+  return Math.max(0, Math.min(1, n));
+}
 function distance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
@@ -34,70 +22,33 @@ export function extension(hand: Point[]) {
   });
 }
 
-// This controller has no note or transport interface. Its outputs are
-// continuous multipliers for the live instrumental model.
-export function conductor(routes: Route[] = presets[0].routes) {
-  const mapping = mapper();
-  let signals: Signals | undefined;
-  let x = 0.5,
-    y = 0.5,
-    closedSince = Infinity;
-  let lastSeen = -Infinity,
-    lastBeat = -Infinity,
-    armed = false,
-    tracking = false;
-  let controls: Expression = { ...neutral };
-  function reset() {
-    mapping.reset();
-    signals = undefined;
-    closedSince = Infinity;
-    armed = false;
-    lastSeen = lastBeat = -Infinity;
-    tracking = false;
-    x = y = 0.5;
-    controls = { ...neutral };
+// Hold through short gaps in detection, then ease back to keyboard dynamics.
+export function conductor() {
+  let hand: Point[] = [];
+  let flex = [0, 0, 0, 0, 0];
+  let lastSeen = -Infinity;
+  let lastFrame = 0;
+  let openness = 0.75;
+  function detect(points: Point[], now: number) {
+    if (points.length !== 21) return;
+    hand = points;
+    flex = extension(points);
+    lastSeen = now;
   }
-  function frame(hand: Point[], now: number): ConductState {
-    const dt = tracking ? now - lastSeen : 0;
-    if (tracking && dt > 200) reset();
-    let values = [0, 0, 0, 0, 0];
-    if (hand.length === 21) {
-      const palm = hand[9];
-      const first = !tracking;
-      const smooth = first ? 1 : 1 - Math.exp(-dt / 70);
-      const speed = first ? 0 : ((palm.y - y) * smooth * 1000) / Math.max(1, dt);
-      const lateral = first ? 0 : ((palm.x - x) * smooth * 1000) / Math.max(1, dt);
-      x += (palm.x - x) * smooth;
-      y += (palm.y - y) * smooth;
-      lastSeen = now;
-      tracking = true;
-      if (speed < -0.43) armed = true;
-      if (armed && speed > 0.95 && now - lastBeat > 360) {
-        armed = false;
-        lastBeat = now;
-      }
-      values = extension(hand);
-      const openness = values.reduce((a, b) => a + b, 0) / values.length;
-      const width = distance(hand[5], hand[17]);
-      const length = distance(hand[0], palm);
-      const scale = Math.max(0.001, width, length * 0.8);
-      const roll = Math.atan2((hand[5].z ?? 0) - (hand[17].z ?? 0), Math.max(0.001, width));
-      const closed = values.slice(1).every((v) => v < 0.18) && values[0] < 0.6 && width > 0.045;
-      closedSince = closed ? Math.min(now, closedSince) : Infinity;
-      signals = {
-        height: unit((0.86 - palm.y) / 0.64),
-        position: unit((0.86 - palm.x) / 0.72),
-        openness,
-        pinch: closed ? 0 : unit((0.85 - distance(hand[4], hand[8]) / scale) / 0.68),
-        roll: unit(0.5 + roll / 2),
-        distance: unit((0.33 - length) / 0.24),
-        speed: unit((Math.hypot(lateral, speed) - 0.07) / 1.5),
-        downbeat: Math.exp(-(now - lastBeat) / 125),
-        fist: Number(now - closedSince >= 120),
-      };
-      controls = mapping.map(signals, routes, dt);
+  function frame(now: number) {
+    const dt = Math.max(0, now - lastFrame);
+    lastFrame = now;
+    if (now - lastSeen > 200 && hand.length) {
+      hand = [];
+      flex = [0, 0, 0, 0, 0];
     }
-    return { flex: values, signals, controls, tracking };
+    const target = hand.length ? flex.reduce((sum, f) => sum + f, 0) / 5 : 0.75;
+    openness += (target - openness) * (1 - Math.exp(-dt / (hand.length ? 75 : 150)));
+    return { hand, flex, controls: { gain: 0.1 + 1.2 * openness, tone: 0.8 * (openness - 0.75) } };
   }
-  return { frame, reset };
+  function reset() {
+    lastSeen = -Infinity;
+    openness = 0.75;
+  }
+  return { detect, frame, reset };
 }

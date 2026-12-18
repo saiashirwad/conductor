@@ -6,38 +6,41 @@ import { mountConductor } from "./ui/camera.ts";
 import { byId } from "./ui/dom.ts";
 
 const hint = byId("hint");
-function message(text: string) {
-  hint.hidden = false;
-  hint.classList.remove("quiet");
-  hint.textContent = text;
-}
 function fail(error: unknown) {
   console.error(error);
-  message("Audio unavailable. Reload to try again.");
+  hint.classList.remove("quiet");
+  hint.textContent = "Audio unavailable. Reload to try again.";
 }
 async function init() {
   if (!navigator.gpu) {
-    message("No WebGPU");
+    hint.textContent = "Conductor needs a browser with WebGPU.";
     return;
   }
   const model = await createInstrument();
   const player = playback(model, fail);
-  mountConductor(model, () => player.unlock());
-  window.addEventListener("pointerdown", () => player.unlock(), { once: true });
-  message("Play Z–M or Q–I, or use a MIDI keyboard, then conduct with your left hand.");
+  function unlock() {
+    const audio = player.unlock();
+    if (audio.state === "running") hint.classList.add("quiet");
+    else
+      audio.addEventListener(
+        "statechange",
+        () => {
+          if (audio.state === "running") hint.classList.add("quiet");
+        },
+        { once: true },
+      );
+  }
+  mountConductor(model, unlock);
   mountKeyboard(
-    () => player.unlock(),
+    unlock,
     (note, velocity) => {
-      const audio = player.unlock();
-      if (audio.state === "suspended") {
-        message("Tap to enable audio");
-        audio.addEventListener("statechange", () => hint.classList.add("quiet"), { once: true });
-      } else hint.classList.add("quiet");
+      unlock();
       return player.start(note, velocity);
     },
     (amount) => {
       model.settings.pressure = amount;
     },
   );
+  hint.textContent = "Hold Z + C + B to play a chord · Space for camera · Esc to stop";
 }
 void init().catch(fail);

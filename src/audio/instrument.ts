@@ -1,6 +1,6 @@
 import tgpu from "typegpu";
 
-import { neutral } from "../gestures/mappings.ts";
+import { neutral } from "../gestures/tracking.ts";
 import type { Root } from "./gpu.ts";
 import { createOrchestra } from "./orchestra.ts";
 import { frames, rate } from "./stereo.ts";
@@ -33,7 +33,7 @@ export async function createInstrument(): Promise<Instrument> {
   function render() {
     const keys = voices.advance(settings.damping);
     tail =
-      voices.active() && (settings.expression.hall ?? settings.hall) > 0
+      voices.active() && settings.hall > 0
         ? Math.ceil((rate * 1.4) / frames)
         : Math.max(0, tail - 1);
     return orchestra(keys, settings);

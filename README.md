@@ -1,31 +1,16 @@
 # Conductor
 
-Play an orchestra with one hand and conduct it with the other.
+Play chords on your computer keyboard and shape them with your left hand. Five ribbons follow your fingertips over a mirrored, full-screen camera feed.
 
-**[Try the original demo](https://conductor.texoport.in)** · [Run locally](#run-locally) · [How it works](#how-it-works)
+![Conductor with the camera off](docs/conductor.png)
 
-Play notes on a MIDI or computer keyboard. Your left hand shapes the sound, and five ribbons follow your fingertips. The browser synthesizes the orchestra in real time on the GPU.
+## Play
 
-![Conductor showing the five ribbons and the vibrato controls in the gesture editor](docs/conductor.png)
+1. Hold **Z + C + B** for a C major chord. The two rows **Z–M** and **Q–I** play two octaves. Use the intervening letter and number keys for sharps and flats.
+2. Press **Space** and allow camera access. Raise your left hand and slowly close it while holding the chord. The sound softens and darkens. Open your hand to bring it back up.
+3. Press **Space** again to turn off the camera without interrupting the music. **Esc** releases notes and stops the camera.
 
-## Play your first chord
-
-1. Open Conductor in a browser with WebGPU. Click anywhere to enable audio.
-2. Hold **Z + C + B** for a C major chord, or play your MIDI keyboard. Try **Z–M** and **Q–I** for two octaves.
-3. Click the camera icon and raise your open left hand. Keep holding the chord while you move. The camera is optional.
-
-The **Demo** preset in this repository uses four gestures. The original live site opens with a different preset.
-
-| Move your left hand                        | What you hear                         |
-| ------------------------------------------ | ------------------------------------- |
-| Raise or lower your palm                   | The chord swells or fades.            |
-| Move from left to right                    | Vibrato gets stronger.                |
-| Open your fingers                          | The sound gets brighter.              |
-| Lift your hand, then bring it down quickly | A brief accent lands on the downbeat. |
-
-Use the sliders icon to assign gestures, adjust sensitivity and smoothing, or save a preset in your browser. To recreate **Demo** on the original site, start with **Essentials** and map **Left / right** to **Vibrato**. Set the range to **24–100%**, sensitivity to **232%**, and smoothing to **146 ms**.
-
-**Esc** closes the mapping panel first. With the panel closed, **Esc** releases notes and stops the camera.
+The keyboard works without a camera or MIDI device. To connect a MIDI keyboard, press the backtick key once. The ribbons follow your fingers, but only hand openness changes the sound. The camera cannot trigger notes.
 
 ## Run locally
 
@@ -41,8 +26,8 @@ Open [localhost:5196](http://localhost:5196) or the address Vite prints. Camera 
 ## How it works
 
 - **[Sound](src/audio/orchestra.ts)** — Each of eight notes can drive four simulated players in each of twelve sections. With 32 resonances per player, the GPU updates up to 12,288 vibration modes. [TypeGPU](https://typegpu.xyz/) runs the synthesis, [stereo mix and room reflections](src/audio/stereo.ts). [Web Audio](src/audio/playback.ts) plays the result in 512-frame blocks at 48 kHz.
-- **[Gestures](src/gestures/tracking.ts)** — [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/web_js) finds hand landmarks in a worker. [Mappings](src/gestures/mappings.ts) turn movement into changes in expression. Camera frames stay on your device. Conductor never requests microphone access.
-- **[Ribbons](src/ui/ribbons.ts)** — A WebGPU shader bends one ribbon toward each fingertip. Finger extension changes its brightness, and a downbeat sends a pulse through all five.
+- **[Gestures](src/gestures/tracking.ts)** — [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/web_js) finds hand landmarks in a worker. The average extension of your fingers controls both loudness and brightness. When tracking drops out, the instrument eases back to its keyboard sound. Camera frames stay on your device. Conductor never requests microphone access.
+- **[Ribbons](src/ui/ribbons.ts)** — A WebGPU shader bends one ribbon toward each fingertip. Finger extension changes its brightness, and opening a finger sends a pulse along its ribbon.
 
 ## Development
 
@@ -55,7 +40,7 @@ PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright-core install chromium --only-shell
 npm run test:browser
 ```
 
-The test sends simulated MIDI, checks both audio channels, and runs the hand tracker on Chromium’s test camera. It supplies a synthetic pose after inference to check the gesture panel. It needs no MIDI device or webcam.
+The test plays a chord with computer keys, checks stereo playback without MIDI, and runs the hand tracker on Chromium’s test camera. After inference it supplies open and closed poses to verify the change in audio level and checks that Esc releases the camera.
 
 ## Credits
 

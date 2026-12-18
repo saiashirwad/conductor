@@ -1,10 +1,9 @@
 import tgpu, { d, std } from "typegpu";
 
-import type { Expression } from "../gestures/mappings.ts";
 import { peak, releaseRate } from "./dsp.ts";
 import type { Root } from "./gpu.ts";
 import { radiationGains } from "./radiation.ts";
-import { familyOf, plays, register, sections } from "./sections.ts";
+import { plays, register, sections } from "./sections.ts";
 import { frames, rate, stereo } from "./stereo.ts";
 import { voiceCount } from "./voices.ts";
 
@@ -85,7 +84,7 @@ export function createOrchestra(root: Root) {
     d.arrayOf(d.f32, sections.length),
     sections.map((s) => s.pan),
   );
-  const technique = root.createUniform(d.vec4f);
+
   const control = root.createUniform(d.vec4f);
   const waves = root.createMutable(d.arrayOf(d.f32, paths * ring));
   const pathState = root.createMutable(d.arrayOf(d.vec4f, paths));
@@ -120,16 +119,12 @@ export function createOrchestra(root: Root) {
         const scoop = std.exp(-age * 32) * (0.0025 + 0.002 * std.sin(seed));
         const offset =
           std.select(spread * std.sin(seed * 1.7), 0, principal) +
-          vibrato * technique.$.x * std.select(0.0011, 0.0035, bow) +
+          vibrato * std.select(0.0011, 0.0035, bow) +
           0.00063 * drift -
           scoop;
         const hz = note.x * (1 + offset);
         const pressure = std.clamp(
-          0.37 * note.w +
-            0.63 * control.$.x +
-            std.select(0, technique.$.y, bow) +
-            0.043 * drift +
-            0.14 * std.exp(-age * 15),
+          0.37 * note.w + 0.63 * control.$.x + 0.043 * drift + 0.14 * std.exp(-age * 15),
           0.01,
           1,
         );
@@ -202,7 +197,7 @@ export function createOrchestra(root: Root) {
         // modes lose energy faster than the fundamental.
         const friction = std.select(
           29 + 0.013 * f + 0.0000004 * f * f,
-          releaseRate(control.$.y) * (1 + technique.$.z * 2) + 0.002 * f,
+          releaseRate(control.$.y) + 0.002 * f,
           note.y < 0,
         );
         const radius = std.exp(-friction / rate);
@@ -220,8 +215,7 @@ export function createOrchestra(root: Root) {
           d.f32(path % players) * 1.73 + d.f32(section) * 2.47 + deskSeeds.$[desk] + 0.013 * note.x;
         const delay = (0.5 + 0.5 * std.sin(character)) * body.z * 0.55;
         const age = std.max(0, note.z + frames / rate - delay);
-        const onset =
-          1 - std.exp((-age * (0.58 + note.w * 1.28) * (1 + technique.$.z * 2.5)) / body.z);
+        const onset = 1 - std.exp((-age * (0.58 + note.w * 1.28)) / body.z);
         const swell =
           0.91 +
           0.065 * std.sin(age * 2.21 + character) +
@@ -229,11 +223,7 @@ export function createOrchestra(root: Root) {
           0.13 * std.exp(-age * 8);
         const edge = std.smoothstep(600, 2900, f);
         const color =
-          1 +
-          edge *
-            (technique.$.z * 0.62 +
-              0.15 * std.sin(3.17 * age + character) +
-              0.65 * note.w * std.exp(-age * 18));
+          1 + edge * (0.15 * std.sin(3.17 * age + character) + 0.65 * note.w * std.exp(-age * 18));
 
         const correction =
           calibration.$[section * (partials / 4) + d.u32((i % partials) / 4)][i % 4];
@@ -277,50 +267,40 @@ export function createOrchestra(root: Root) {
   return (
     keys: d.v4f[],
     settings: {
-      expression: Expression;
+      expression: { gain: number; tone: number };
       hall: number;
       pressure: number;
       damping: number;
     },
   ) => {
-    const e = settings.expression;
-    const familyLevels = [
-      e.strings * Math.sqrt(1 - e.balance),
-      e.winds,
-      e.brass * Math.sqrt(1 + e.balance),
-    ];
-    const weights = sections.map(({ gain }, i) => gain * familyLevels[familyOf(i)]);
-    technique.write(d.vec4f(e.vibrato, e.bow, e.articulation, 0));
     const held = keys.filter((k) => k.y === 1).map((k) => k.x);
     const lowest = Math.min(...held);
     const highest = Math.max(...held);
     for (const [v, key] of keys.entries()) {
       if (key.z === 0 && key.y === 1) take = (take + 2.39996) % (2 * Math.PI);
       const midi = Math.round(69 + 12 * Math.log2(key.x / 440));
-      for (const [s, weight] of weights.entries()) {
+      for (const [s, section] of sections.entries()) {
         const p = inputs[s * voiceCount + v];
         if (key.z === 0) seeds[s * voiceCount + v] = take;
         if (key.y === 0 || key.y === 3) {
           p.x = 0;
           continue;
         }
-        const part = plays(sections[s].role, key.x, lowest, highest, held.length) ? 1 : 0;
+        const part = plays(section.role, key.x, lowest, highest, held.length) ? 1 : 0;
         p.x = 440 * 2 ** ((register(midi, s) - 69) / 12);
-        p.y = key.y === 1 ? weight * part * 0.71 : -1;
+        p.y = key.y === 1 ? section.gain * part * 0.71 : -1;
         p.z = key.z;
         p.w = key.w;
       }
     }
     deskSeeds.write(seeds);
     notes.write(inputs);
-    const { gain, tone, accent } = settings.expression;
-    const pressure = Math.max(0, Math.min(1, settings.pressure + tone * 0.55 + accent * 0.2));
-    control.write(
-      d.vec4f(pressure, settings.damping, gain * (1 + 0.52 * accent), tone + 0.18 * accent),
-    );
+    const { gain, tone } = settings.expression;
+    const pressure = Math.max(0, Math.min(1, settings.pressure + tone * 0.55));
+    control.write(d.vec4f(pressure, settings.damping, gain, tone));
     excite.dispatchWorkgroups(paths / 64);
     resonate.dispatchWorkgroups(orchestraModes / 64);
 
-    return render(e.hall ?? settings.hall, 1 - e.mute);
+    return render(settings.hall, 1);
   };
 }

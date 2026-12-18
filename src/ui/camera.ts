@@ -1,44 +1,27 @@
 import type { Instrument } from "../audio/instrument.ts";
 import { conductor, type Point } from "../gestures/tracking.ts";
-import { buttonById, byId, canvasById, videoById } from "./dom.ts";
+import { byId, canvasById, videoById } from "./dom.ts";
 import { handOverlay } from "./hand-overlay.ts";
-import { mappingPanel } from "./mapping-panel.ts";
 import { ribbons } from "./ribbons.ts";
 
 type WorkerMessage = { type: "ready" } | { type: "error" } | { type: "hand"; hand: Point[] };
 
 export function mountConductor(model: Instrument, unlock: () => void) {
-  const camera = buttonById("camera");
   const status = byId("tracking");
   const video = videoById("camera-feed");
   const overlay = canvasById("skeleton");
   const field = canvasById("light");
   const paint = handOverlay(overlay, video);
-  const mappings = mappingPanel();
-  const gesture = conductor(mappings.routes);
+  const gesture = conductor();
   const draw = ribbons(model.root, field);
-  function action(label: string, active = false) {
-    camera.title = label;
-    camera.setAttribute("aria-label", label);
-    camera.setAttribute("aria-pressed", String(active));
-  }
-  let state = gesture.frame([], 0);
-  let hand: Point[] = [];
   let stream: MediaStream | undefined;
   let worker: Worker | undefined;
   let ready = false,
     busy = false,
     enabled = false;
   let lastFrame = -1,
-    lastResult = 0,
     generation = 0;
 
-  function update(points: Point[], now: number) {
-    hand = points;
-    state = gesture.frame(hand, now);
-    mappings.update(state.signals);
-    model.settings.expression = state.controls;
-  }
   function stop(message = "") {
     generation++;
     enabled = ready = busy = false;
@@ -49,10 +32,9 @@ export function mountConductor(model: Instrument, unlock: () => void) {
     stream?.getTracks().forEach((track) => track.stop());
     stream = undefined;
     video.srcObject = null;
-    byId("monitor").hidden = true;
+    video.hidden = true;
     status.textContent = message;
-    action("Enable camera");
-    update([], performance.now());
+    model.settings.expression = gesture.frame(performance.now()).controls;
   }
   async function start() {
     if (enabled) {
@@ -66,8 +48,7 @@ export function mountConductor(model: Instrument, unlock: () => void) {
     const session = ++generation;
     enabled = true;
     unlock();
-    status.textContent = "";
-    action("Cancel camera request");
+    status.textContent = "Waiting for camera access…";
     try {
       const input = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
@@ -85,8 +66,8 @@ export function mountConductor(model: Instrument, unlock: () => void) {
       video.srcObject = input;
       await video.play();
       if (session !== generation) return;
-      byId("monitor").hidden = false;
-      action("Stop camera", true);
+      video.hidden = false;
+      status.textContent = "";
       worker = new Worker(new URL("../gestures/hand.worker.ts", import.meta.url), {
         type: "module",
       });
@@ -105,8 +86,8 @@ export function mountConductor(model: Instrument, unlock: () => void) {
           return;
         }
         ready = true;
-        lastResult = performance.now();
-        update(data.hand, lastResult);
+
+        gesture.detect(data.hand, performance.now());
       });
     } catch (error) {
       if (session === generation)
@@ -137,17 +118,22 @@ export function mountConductor(model: Instrument, unlock: () => void) {
           if (session === generation) stop("Camera interrupted");
         });
     }
-    if (ready && now - lastResult > 350 && state.tracking) update([], now);
-    draw(now, hand, state.flex, (state.signals?.downbeat ?? 0) > 0.85);
-    if (enabled) paint(hand);
+    const state = gesture.frame(now);
+    model.settings.expression = state.controls;
+    const tips = paint(state.hand);
+    draw(now, tips, state.flex);
     requestAnimationFrame(animate);
   }
-  camera.addEventListener("click", () => void start());
+
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && enabled) stop();
   });
   window.addEventListener("pagehide", () => stop());
   window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      if (!e.repeat) void start();
+    }
     if (e.key === "Escape" && enabled) stop();
   });
   requestAnimationFrame(animate);

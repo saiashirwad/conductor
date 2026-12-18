@@ -34,7 +34,7 @@ export function ribbons(root: Awaited<ReturnType<typeof tgpu.init>>, canvas: HTM
         const dx = (x - finger.x) * aspect;
         const envelope = std.exp(-dx * dx * 4);
         const base = 0.49 + (u - 2) * 0.064 + 0.077 * std.sin(x * 7 + t * 0.53 + u * 0.81);
-        const center = std.mix(base, finger.y, envelope * 0.94);
+        const center = std.mix(base, finger.y, envelope);
         const wave =
           std.sin(dx * (12 + u * 2) - t * 2.2 + u) * (0.045 + 0.065 * finger.z) * (1 - envelope);
         const delta = y - center - wave;
@@ -44,9 +44,9 @@ export function ribbons(root: Awaited<ReturnType<typeof tgpu.init>>, canvas: HTM
         const dist = std.sqrt(dx * dx + (y - finger.y) * (y - finger.y));
         const core = std.exp(-dist * 85) * finger.z;
         const pulse = std.exp(-std.abs(dist - finger.w * 0.48) * 65) * (1 - finger.w) * finger.z;
-        const glow = (0.11 + 0.26 * finger.z) * std.exp(-std.abs(v) * 0.9);
+        const glow = (0.14 + 0.23 * finger.z) * std.exp(-std.abs(v) * 0.9);
         const filaments =
-          (0.12 + 0.58 * finger.z) * std.exp(-v * v) * (strand + 0.6 * std.exp(-std.abs(v) * 14));
+          (0.18 + 0.52 * finger.z) * std.exp(-v * v) * (strand + 0.6 * std.exp(-std.abs(v) * 14));
         const energy = glow + filaments + 1.6 * core + 0.44 * pulse;
         rgb = std.add(rgb, std.mul(color.xyz, energy));
       }
@@ -57,7 +57,7 @@ export function ribbons(root: Awaited<ReturnType<typeof tgpu.init>>, canvas: HTM
   });
   const last = Array.from({ length: 5 }, (_, i) => d.vec4f(0.18 + 0.16 * i, 0.5, 0, 1));
   const seed = Math.random() * 80;
-  return (now: number, hand: Point[], flex: number[], beat: boolean) => {
+  return (now: number, tipsOnScreen: Point[], flex: number[]) => {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
@@ -67,10 +67,10 @@ export function ribbons(root: Awaited<ReturnType<typeof tgpu.init>>, canvas: HTM
       canvas.height = Math.round(h * scale);
     }
     for (const [i, p] of last.entries()) {
-      const tip = hand[4 + i * 4];
-      p.x += 0.29 * ((tip ? 1 - tip.x : 0.18 + 0.16 * i) - p.x);
+      const tip = tipsOnScreen[i];
+      p.x += 0.29 * ((tip ? tip.x : 0.18 + 0.16 * i) - p.x);
       p.y += 0.29 * ((tip?.y ?? 0.49 + 0.065 * (i - 2)) - p.y);
-      if (beat || (flex[i] > 0.5 && p.z < 0.1)) p.w = 0;
+      if (flex[i] > 0.5 && p.z < 0.1) p.w = 0;
       p.w = Math.min(1, p.w + 0.026);
       p.z += 0.21 * (flex[i] - p.z);
     }
